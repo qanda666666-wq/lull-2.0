@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lull 2.0 · Audio Diagnostics</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#111018;color:#eee8f4;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;padding:22px}.panel{width:min(100%,520px);padding:26px;border:1px solid #51465c;border-radius:18px;background:#1b1722;box-shadow:0 18px 60px #0008}h1{font-size:24px;margin:0 0 8px}p{color:#bcb1c7}.btn{width:100%;padding:15px;margin:10px 0;border:0;border-radius:10px;background:#d8c6ed;color:#21172b;font-weight:700;font-size:16px}.status{padding:12px;border-radius:10px;background:#292331;white-space:pre-wrap;word-break:break-word;font:13px/1.6 ui-monospace,monospace}.hint{font-size:13px;color:#a99db2}
+</style></head><body><main class="panel"><h1>Lull 2.0 · 声音诊断</h1><p>这个页面只测试浏览器能否在用户点击后播放声音，不会访问麦克风或摄像头。</p><button class="btn" id="test">点击播放测试音（约 1 秒）</button><button class="btn" id="ambient">播放持续测试音</button><button class="btn" id="stop">停止声音</button><div class="status" id="status">状态：等待点击测试按钮</div><p class="hint">请确认手机媒体音量已调高。若点击后显示 running 但仍无声，请尝试用 Chrome 外部浏览器打开。</p></main>
+<script>
+let ctx=null,osc=null,gain=null;const status=document.getElementById('status');
+function report(extra=''){status.textContent=`浏览器：${navigator.userAgent}\nAudioContext：${!!(window.AudioContext||window.webkitAudioContext)}\n状态：${ctx?ctx.state:'尚未创建'}\n${extra}`}
+async function setup(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('此浏览器不支持 Web Audio API');if(!ctx){ctx=new AC();}if(ctx.state!=='running')await ctx.resume();if(ctx.state!=='running')throw new Error('AudioContext 未能进入 running 状态');}
+function beep(){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(0.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.22,ctx.currentTime+0.04);g.gain.setValueAtTime(0.22,ctx.currentTime+0.65);g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+0.95);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+1);}
+document.getElementById('test').addEventListener('click',async()=>{try{await setup();beep();report('结果：测试音已发出（880 Hz）');}catch(e){report('错误：'+e.name+' / '+e.message)}});
+document.getElementById('ambient').addEventListener('click',async()=>{try{await setup();if(osc)osc.stop();osc=ctx.createOscillator();gain=ctx.createGain();osc.type='sine';osc.frequency.value=220;gain.gain.value=0.12;osc.connect(gain);gain.connect(ctx.destination);osc.start();report('结果：持续测试音正在播放');}catch(e){report('错误：'+e.name+' / '+e.message)}});
+document.getElementById('stop').addEventListener('click',()=>{if(osc){try{osc.stop()}catch(e){}osc=null;}if(ctx&&ctx.state==='running')ctx.suspend();report('结果：已停止')});
+report();
+</script></body></html>
